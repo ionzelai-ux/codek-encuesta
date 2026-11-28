@@ -80,7 +80,7 @@ tfoot td,tfoot th{color:var(--muted);font-size:13px;border-top:1px solid var(--l
 .c-head .big span{display:block;color:var(--muted);font-size:12px}
 .c-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px}
 @media(max-width:760px){.c-grid{grid-template-columns:1fr}.c-head .big{margin-left:0}}
-.c-grid h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.card h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) 120px 38px 44px;gap:10px;align-items:center;padding:5px 0;font-size:14px}
 .row .lab{overflow:hidden;text-overflow:ellipsis}
 .track{height:10px;background:var(--grid);border-radius:4px;position:relative}
@@ -137,8 +137,24 @@ var CFG = {
     { id: 't2', nombre: 'Diego Llorente (mañanas)' }, { id: 't6', nombre: 'Diego Álvarez (tardes)' }
   ]
 };
-var NOTAS = [['energia','Energía'],['explica','Explica'],['corrige','Corrige técnica'],['atento','Pendiente del grupo'],['ambiente','Ambiente'],['adapta','Adapta al nivel']];
-var FREC = [['movil','Con el móvil en clase', true],['distraido','Distraído / hablando de otras cosas', true],['corregido','Le corrige personalmente', false]];
+var NOTAS = [['enfoque','Enfoque'],['energia','Energía'],['explica','Explica'],['corrige','Corrige técnica'],['atento','Pendiente del grupo'],['ambiente','Ambiente'],['adapta','Adapta al nivel']];
+var FRECUENCIA = [['siempre','Siempre'],['casisiempre','Casi siempre'],['aveces','A veces'],['pocasveces','Pocas veces']];
+// malo: respuestas que cuentan para el aviso en rojo (si pasan del umbral)
+var FREC = [
+  { k: 'pendiente', t: 'Está pendiente de cómo hacen los ejercicios', ops: FRECUENCIA, malo: ['aveces','pocasveces'], umbral: .25, aviso: ' dice a veces o pocas veces' },
+  { k: 'seacerca',  t: 'Se acerca a corregirles o darles indicaciones', ops: FRECUENCIA, malo: ['aveces','pocasveces'], umbral: .3, aviso: ' dice a veces o pocas veces' }
+];
+var EXIG = [
+  { k: 'exige',  t: 'Cuánto les exige', ops: [['muypoco','Muy poco'],['poco','Poco'],['bastante','Bastante'],['mucho','Mucho']], malo: ['muypoco','poco'], umbral: .3, aviso: ' dice que poco' },
+  { k: 'exigir', t: 'Cuánto les gustaría que exigiera', ops: [['menos','Menos'],['igual','Igual'],['mas','Más']], malo: ['mas'], umbral: .3, aviso: ' quiere que exija más' }
+];
+// Preguntas de la primera versión de la encuesta (solo se ven si hay respuestas con ellas)
+var FREC_V1 = [
+  { k: 'movil', t: 'Le ven con el móvil en clase', ops: [['nunca','Nunca'],['algunavez','Alguna vez'],['amenudo','A menudo']], malo: ['algunavez','amenudo'], umbral: .25, aviso: ' lo ha visto' },
+  { k: 'distraido', t: 'Le ven distraído o hablando de otras cosas', ops: [['nunca','Nunca'],['algunavez','Alguna vez'],['amenudo','A menudo']], malo: ['algunavez','amenudo'], umbral: .25, aviso: ' lo ha visto' },
+  { k: 'corregido', t: 'Les corrige personalmente', ops: [['nunca','Nunca'],['algunavez','Alguna vez'],['amenudo','A menudo']], malo: ['nunca'], umbral: .4, aviso: ' dice que nunca' }
+];
+var MAS = [['corregir','Corregir más la técnica'],['energia','Transmitir más energía'],['explicar','Explicar mejor los ejercicios'],['pendiente','Estar más pendiente de la clase'],['adaptar','Adaptar los ejercicios al nivel'],['variedad','Más variedad en las clases'],['nada','Nada, así está genial']];
 var GENERAL = [['metodologia','Metodología'],['instalaciones','Instalaciones'],['material','Material'],['limpieza','Limpieza'],['horarios','Horarios'],['gestion','Atención de gestión']];
 var TURNO = { manana: 'Mañanas', tarde: 'Tardes', ambos: 'Las dos' };
 var ANTIG = { menos3: '<3 meses', '3a6': '3–6 meses', '6a9': '6–9 meses', '9a12': '9–12 meses' };
@@ -234,11 +250,17 @@ function statsEnt(E, id) {
     amenudo: op.filter(function (r) { return r.ha_entrenado === 'amenudo'; }).length, notas: {}, frec: {} };
   NOTAS.forEach(function (n) { s.notas[n[0]] = media(op.map(function (r) { return r[n[0]]; })); });
   s.global = media([].concat.apply([], op.map(function (r) { return NOTAS.map(function (n) { return r[n[0]]; }); })));
-  FREC.forEach(function (f) {
-    var v = op.map(function (r) { return r[f[0]]; }).filter(Boolean), c = { nunca: 0, algunavez: 0, amenudo: 0 };
+  FREC.concat(EXIG, FREC_V1).forEach(function (f) {
+    var v = op.map(function (r) { return r[f.k]; }).filter(Boolean), c = {};
+    f.ops.forEach(function (o) { c[o[0]] = 0; });
     v.forEach(function (x) { if (c[x] !== undefined) c[x]++; });
-    s.frec[f[0]] = { n: v.length, c: c };
+    var malo = 0; f.malo.forEach(function (m) { malo += c[m]; });
+    s.frec[f.k] = { n: v.length, c: c, malo: v.length ? malo / v.length : null };
   });
+  // Quien respondió con la versión nueva (la de "qué te gustaría que hiciera más")
+  s.nV2 = op.filter(function (r) { return !r.movil && !r.distraido && !r.corregido; }).length;
+  s.mas = {};
+  MAS.forEach(function (m) { s.mas[m[0]] = op.filter(function (r) { return String(r.quiere_mas || '').split(',').indexOf(m[0]) >= 0; }).length; });
   return s;
 }
 
@@ -247,20 +269,32 @@ function pintarEnt(E) {
   var equipo = {};
   NOTAS.forEach(function (n) { equipo[n[0]] = media([].concat.apply([], ST.map(function (s) { return s.op.map(function (r) { return r[n[0]]; }); }))).m; });
 
-  var h = '<h2 class="sec">Comparativa del equipo</h2><p class="sub">Nota media de 1 a 5 de quienes han entrenado con cada uno. Cuanto más intenso el color, mejor. La última columna es el % que le ha visto con el móvil alguna vez o a menudo.</p>' +
-    '<div class="tbl-wrap"><table><thead><tr><th></th>' + NOTAS.map(function (n) { return '<th>' + n[1] + '</th>'; }).join('') + '<th>Media</th><th>Opiniones</th><th>Móvil en clase</th></tr></thead><tbody>' +
+  var h = '<h2 class="sec">Comparativa del equipo</h2><p class="sub">Nota media de 1 a 5 de quienes han entrenado con cada uno. Cuanto más intenso el color, mejor. Las dos últimas columnas: % que le pide estar más pendiente de la clase y % que quiere que le exija más.</p>' +
+    '<div class="tbl-wrap"><table><thead><tr><th></th>' + NOTAS.map(function (n) { return '<th>' + n[1] + '</th>'; }).join('') + '<th>Media</th><th>Opiniones</th><th>Piden más atención</th><th>Quieren más exigencia</th></tr></thead><tbody>' +
     ST.map(function (s) {
-      var mv = s.frec.movil, mvP = mv.n ? (mv.c.algunavez + mv.c.amenudo) / mv.n : null;
+      var at = s.nV2 ? s.mas.pendiente / s.nV2 : null, ex = s.frec.exigir.malo;
       return '<tr><th>' + esc(s.nombre) + '</th>' + NOTAS.map(function (n) {
         var x = s.notas[n[0]];
         return '<td class="cell' + (x.m === null ? ' na' : '') + '" style="' + celda(x.m) + '" data-tip="' + esc(s.nombre + ' · ' + n[1] + ': ' + f1(x.m) + ' (' + x.n + ' notas)') + '">' + f1(x.m) + '</td>';
       }).join('') + '<td class="cell" style="' + celda(s.global.m) + ';font-weight:800">' + f1(s.global.m) + '</td><td>' + s.op.length + '</td>' +
-      '<td>' + (mvP === null ? '–' : pct(mvP)) + '</td></tr>';
-    }).join('') + '</tbody><tfoot><tr><th>Equipo</th>' + NOTAS.map(function (n) { return '<td>' + f1(equipo[n[0]]) + '</td>'; }).join('') + '<td></td><td></td><td></td></tr></tfoot></table></div>';
+      '<td>' + (at === null ? '–' : pct(at)) + '</td><td>' + (ex === null ? '–' : pct(ex)) + '</td></tr>';
+    }).join('') + '</tbody><tfoot><tr><th>Equipo</th>' + NOTAS.map(function (n) { return '<td>' + f1(equipo[n[0]]) + '</td>'; }).join('') + '<td></td><td></td><td></td><td></td></tr></tfoot></table></div>';
 
   h += '<h2 class="sec">Ficha de cada entrenador</h2><p class="sub">La rayita gris de cada barra es la media del equipo; a la derecha, la diferencia con esa media. Con “Imprimir ficha” sacas solo la de esa persona para comentarla con ella.</p><div class="cards">' +
     ST.map(function (s) { return ficha(s, equipo); }).join('') + '</div>';
   return h;
+}
+
+/* Barra apilada de una pregunta de opciones (de mejor a peor, de oscuro a claro) */
+function barraOpciones(f, x) {
+  var cols = f.ops.length === 4 ? ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'] : ['var(--s1)', 'var(--s3)', 'var(--s4)'];
+  var flag = x.n && x.malo >= f.umbral ? '<span class="flag">' + pct(x.malo) + f.aviso + '</span>' : '';
+  return '<div class="freq"><div class="lab">' + f.t + flag + '</div><div class="stack">' +
+    (x.n ? f.ops.map(function (o, i) { return [o, cols[i]]; }).filter(function (g) { return x.c[g[0][0]]; }).map(function (g) {
+      var c = x.c[g[0][0]], p = c / x.n;
+      return '<span style="flex:' + c + ';background:' + g[1] + '" data-tip="' + esc(g[0][1] + ': ' + c + ' de ' + x.n + ' (' + pct(p) + ')') + '">' + (p >= .15 ? pct(p) : '') + '</span>';
+    }).join('') : '<span style="flex:1;background:var(--grid);color:var(--faint)">sin respuestas</span>') + '</div>' +
+    '<div class="legend">' + f.ops.map(function (o, i) { return '<span><i style="background:' + cols[i] + '"></i>' + o[1] + '</span>'; }).join('') + '</div></div>';
 }
 
 function ficha(s, equipo) {
@@ -277,17 +311,20 @@ function ficha(s, equipo) {
       '<span class="num">' + f1(x.m) + '</span><span class="d ' + cls + '">' + (d === null ? '' : (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(1).replace('.', ',')) + '</span></div>';
   }).join('') + '</div>';
 
-  h += '<div><h4>¿Con qué frecuencia…?</h4><div class="legend"><span><i style="background:var(--s1)"></i>Nunca</span><span><i style="background:var(--s3)"></i>Alguna vez</span><span><i style="background:var(--s4)"></i>A menudo</span></div>' +
-    FREC.map(function (f) {
-      var x = s.frec[f[0]], segs = [['nunca', 'Nunca', 'var(--s1)'], ['algunavez', 'Alguna vez', 'var(--s3)'], ['amenudo', 'A menudo', 'var(--s4)']];
-      var malo = x.n ? (f[2] ? (x.c.algunavez + x.c.amenudo) / x.n : x.c.nunca / x.n) : 0;
-      var flag = x.n && (f[2] ? malo >= .25 : malo >= .4) ? '<span class="flag">' + pct(malo) + (f[2] ? ' lo ha visto' : ' dice que nunca') + '</span>' : '';
-      return '<div class="freq"><div class="lab">' + f[1] + flag + '</div><div class="stack">' +
-        (x.n ? segs.filter(function (g) { return x.c[g[0]]; }).map(function (g) {
-          var p = x.c[g[0]] / x.n;
-          return '<span style="flex:' + x.c[g[0]] + ';background:' + g[2] + '" data-tip="' + esc(g[1] + ': ' + x.c[g[0]] + ' de ' + x.n + ' (' + pct(p) + ')') + '">' + (p >= .12 ? pct(p) : '') + '</span>';
-        }).join('') : '<span style="flex:1;background:var(--grid);color:var(--faint)">sin respuestas</span>') + '</div></div>';
-    }).join('') + '</div></div>';
+  h += '<div><h4>Durante la clase</h4>' + FREC.map(function (f) { return barraOpciones(f, s.frec[f.k]); }).join('') +
+    '<h4 style="margin-top:16px">Exigencia</h4>' + EXIG.map(function (f) { return barraOpciones(f, s.frec[f.k]); }).join('') + '</div></div>';
+
+  var nV1 = s.frec.movil.n;
+  if (nV1) h += '<div style="margin-top:20px"><h4>Primera versión de la encuesta</h4><p class="muted" style="margin:0 0 6px;font-size:13px">' + nV1 + ' respuesta' + (nV1 === 1 ? '' : 's') + ' con las preguntas de antes (móvil y distracciones).</p>' +
+    FREC_V1.map(function (f) { return barraOpciones(f, s.frec[f.k]); }).join('') + '</div>';
+
+  var n = s.nV2;
+  h += '<div style="margin-top:20px"><h4>Qué le piden que haga más</h4><p class="muted" style="margin:0 0 6px;font-size:13px">% de las ' + n + ' personas que han entrenado con ' + esc(s.nombre) + ' (podían marcar varias).</p>' +
+    MAS.map(function (m) {
+      var c = s.mas[m[0]], p = n ? c / n : 0, flag = m[0] === 'pendiente' && p >= .2 ? '<span class="flag">ojo</span>' : '';
+      return '<div class="row" style="grid-template-columns:minmax(0,1fr) 160px 44px 0" data-tip="' + esc(m[1] + ': ' + c + ' de ' + n) + '"><span class="lab">' + m[1] + flag + '</span>' +
+        '<span class="track"><i style="width:' + (p * 100) + '%"></i></span><span class="num">' + pct(p) + '</span><span></span></div>';
+    }).join('') + '</div>';
 
   h += '<div class="comments">' + lista('Lo que más valoran', s.op, 'valora') + lista('Qué haría sus clases mejores', s.op, 'mejoraria') + '</div>' +
     '<div class="c-foot"><button class="btn ghost" data-print="' + s.id + '">Imprimir ficha de ' + esc(s.nombre) + '</button></div></article>';
@@ -358,9 +395,12 @@ function demo() {
       if (he !== 'nunca') {
         var p = perfil[e.id];
         NOTAS.forEach(function (n) { r[n[0]] = rnd() < .08 ? '' : Math.min(5, Math.max(1, Math.round(p[0] + (rnd() - .5) * 1.8 - (n[0] === 'atento' ? p[1] * 2 : 0)))); });
-        r.movil = rnd() < p[1] ? (rnd() < .4 ? 'amenudo' : 'algunavez') : 'nunca';
-        r.distraido = rnd() < p[1] * .8 ? 'algunavez' : 'nunca';
-        r.corregido = rnd() < .55 ? 'amenudo' : rnd() < .7 ? 'algunavez' : 'nunca';
+        var fq = ['siempre', 'casisiempre', 'aveces', 'pocasveces'];
+        r.pendiente = fq[Math.min(3, Math.floor(rnd() * 2 + p[1] * 4 * rnd()))];
+        r.seacerca = fq[Math.min(3, Math.floor(rnd() * 2.5 + p[1] * 3 * rnd()))];
+        r.exige = ['muypoco', 'poco', 'bastante', 'mucho'][Math.min(3, Math.max(0, Math.round(2.4 - p[1] * 3 + (rnd() - .5) * 1.6)))];
+        r.exigir = rnd() < .15 ? 'menos' : rnd() < .4 + p[1] ? 'mas' : 'igual';
+        r.quiere_mas = ['corregir', 'energia', 'explicar', 'pendiente', 'adaptar', 'variedad'].filter(function (k) { return rnd() < (k === 'pendiente' ? p[1] * .8 : .18); }).join(',') || (rnd() < .5 ? 'nada' : '');
         r.valora = rnd() < .3 ? val[Math.floor(rnd() * val.length)] : '';
         r.mejoraria = rnd() < .25 + p[1] * .5 ? mej[Math.floor(rnd() * mej.length)] : '';
       }
