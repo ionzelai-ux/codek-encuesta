@@ -120,11 +120,11 @@ var CFG = {
   TOKEN: 'codek-9fK2mP7qX4',
   RONDA: '2026-12',   // cámbiala cuando repitas la encuesta (p. ej. '2027-03') para comparar
   // Entrenadores que salen en la encuesta (los id son los del CRM).
-  // apodo: sale entre paréntesis, para distinguir a los dos Diego. foto: opcional, p. ej. 'media/entrenadores/jesus.jpg'
+  // apodo: sale entre paréntesis (el turno de cada Diego). foto: opcional, p. ej. 'media/entrenadores/jesus.jpg'
   ENTRENADORES: [
-    { id: 't1', nombre: 'Jesús' },
-    { id: 't2', nombre: 'Diego', apodo: 'veterano' },   // Diego Llorente
-    { id: 't6', nombre: 'Diego', apodo: 'nuevo' }       // Diego Álvarez
+    { id: 't1', nombre: 'Jesús Bravo' },
+    { id: 't2', nombre: 'Diego Llorente', apodo: 'mañanas' },
+    { id: 't6', nombre: 'Diego Álvarez', apodo: 'tardes' }
   ]
 };
 /* =================================================== */
@@ -174,7 +174,7 @@ function nom(e) { return e.nombre + (e.apodo ? ' (' + e.apodo + ')' : ''); }
 function ent(id) { return CFG.ENTRENADORES.find(function (e) { return e.id === id; }); }
 function E(id) { return S.ent[id] || (S.ent[id] = { notas: {}, frec: {}, valora: '', mejoraria: '' }); }
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function ini(n) { return n.normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 1).toUpperCase(); }
+function ini(n) { return n.normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase(); }
 function avatar(e, big) { return '<span class="av' + (big ? ' big' : '') + '">' + ini(e.nombre) + (e.foto ? '<img src="' + esc(e.foto) + '" alt="" onerror="this.remove()">' : '') + '</span>'; }
 
 /* Pasos: los entrenadores con los que nunca ha entrenado no tienen pantalla. */

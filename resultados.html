@@ -133,8 +133,8 @@ var CFG = {
   API: 'https://script.google.com/macros/s/AKfycbxLrYar_Enx5Uk49uXtxi0ok87eFZaNGuMYllbAx0KlFNu8A6kaFJFUAHm1hiJ2r4SxRg/exec',
   TOKEN: 'codek-9fK2mP7qX4',
   ENTRENADORES: [
-    { id: 't1', nombre: 'Jesús' },
-    { id: 't2', nombre: 'Diego (veterano)' }, { id: 't6', nombre: 'Diego (nuevo)' }
+    { id: 't1', nombre: 'Jesús Bravo' },
+    { id: 't2', nombre: 'Diego Llorente (mañanas)' }, { id: 't6', nombre: 'Diego Álvarez (tardes)' }
   ]
 };
 var NOTAS = [['energia','Energía'],['explica','Explica'],['corrige','Corrige técnica'],['atento','Pendiente del grupo'],['ambiente','Ambiente'],['adapta','Adapta al nivel']];
@@ -148,7 +148,7 @@ var app = document.getElementById('app');
 var D = null, F = { ronda: '', turno: '', tab: 'ent' };
 
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function ini(n) { return n.normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 1).toUpperCase(); }
+function ini(n) { return n.normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase(); }
 function num(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
 function media(arr) { var v = arr.map(num).filter(function (x) { return x !== null; }); return v.length ? { m: v.reduce(function (a, b) { return a + b; }, 0) / v.length, n: v.length } : { m: null, n: 0 }; }
 function f1(x) { return x === null ? '–' : x.toFixed(1).replace('.', ','); }
