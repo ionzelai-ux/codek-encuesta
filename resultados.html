@@ -133,16 +133,15 @@ var CFG = {
   API: 'https://script.google.com/macros/s/AKfycbxLrYar_Enx5Uk49uXtxi0ok87eFZaNGuMYllbAx0KlFNu8A6kaFJFUAHm1hiJ2r4SxRg/exec',
   TOKEN: 'codek-9fK2mP7qX4',
   ENTRENADORES: [
-    { id: 't1', nombre: 'Jesús' }, { id: 't2', nombre: 'Diego' }, { id: 't3', nombre: 'Zelai' },
-    { id: 't4', nombre: 'Edu' }, { id: 't5', nombre: 'Virginia' }, { id: 't6', nombre: 'Alvarez' },
-    { id: 't7', nombre: 'Rubén' }
+    { id: 't3', nombre: 'Zelai' }, { id: 't1', nombre: 'Jesús' },
+    { id: 't2', nombre: 'Diego (veterano)' }, { id: 't6', nombre: 'Diego (nuevo)' }
   ]
 };
 var NOTAS = [['energia','Energía'],['explica','Explica'],['corrige','Corrige técnica'],['atento','Pendiente del grupo'],['ambiente','Ambiente'],['adapta','Adapta al nivel']];
 var FREC = [['movil','Con el móvil en clase', true],['distraido','Distraído / hablando de otras cosas', true],['corregido','Le corrige personalmente', false]];
 var GENERAL = [['metodologia','Metodología'],['instalaciones','Instalaciones'],['material','Material'],['limpieza','Limpieza'],['horarios','Horarios'],['gestion','Atención de gestión']];
 var TURNO = { manana: 'Mañanas', tarde: 'Tardes', ambos: 'Las dos' };
-var ANTIG = { menos6: '<6 meses', '6a12': '6–12 meses', mas12: '>1 año' };
+var ANTIG = { menos3: '<3 meses', '3a6': '3–6 meses', '6a9': '6–9 meses', '9a12': '9–12 meses' };
 
 var qs = new URLSearchParams(location.search), DEMO = qs.has('demo');
 var app = document.getElementById('app');
@@ -344,16 +343,16 @@ document.addEventListener('mousemove', function (e) {
 /* ---------- datos de ejemplo (?demo=1) ---------- */
 function demo() {
   if (!document.querySelector('.demo')) document.body.insertAdjacentHTML('beforeend', '<div class="demo">DEMO · DATOS INVENTADOS</div>');
-  var rnd = mulberry(7), G = [], EN = [], turnos = ['manana', 'tarde', 'ambos'], ant = ['menos6', '6a12', 'mas12'];
-  var perfil = { t1: [4.6, .05], t2: [4.2, .3], t3: [4.5, .1], t4: [3.8, .45], t5: [4.4, .1], t6: [4.0, .25], t7: [3.9, .2] };
+  var rnd = mulberry(7), G = [], EN = [], turnos = ['manana', 'tarde', 'ambos'], ant = ['menos3', '3a6', '6a9', '9a12'];
+  var perfil = { t1: [4.6, .05], t2: [4.2, .3], t3: [4.5, .1], t6: [3.9, .35] };
   var val = ['Mucha energía, te pica a darlo todo', 'Explica muy bien los ejercicios antes de empezar', 'Siempre está pendiente de la técnica', 'Buen rollo en la clase'];
   var mej = ['A veces está con el móvil mientras hacemos las series', 'Me gustaría que corrigiera más, sobre todo en sentadilla', 'Que se mueva más por la sala y no se quede en un sitio', 'Un poco más de energía en las clases de primera hora', 'Que explique alternativas cuando alguien tiene una molestia'];
   for (var i = 0; i < 46; i++) {
-    var tu = turnos[Math.floor(rnd() * 3)], an = ant[Math.floor(rnd() * 3)], g = { ronda: '2026-12', turno: tu, antiguedad: an, recomendaria_0_10: Math.min(10, Math.round(6 + rnd() * 5)), cambiaria: rnd() < .3 ? 'Más horarios a mediodía' : '' };
+    var tu = turnos[Math.floor(rnd() * 3)], an = ant[Math.floor(rnd() * 4)], g = { ronda: '2026-12', turno: tu, antiguedad: an, recomendaria_0_10: Math.min(10, Math.round(6 + rnd() * 5)), cambiaria: rnd() < .3 ? 'Más horarios a mediodía' : '' };
     GENERAL.forEach(function (x) { g[x[0]] = Math.min(5, Math.max(1, Math.round(3.4 + rnd() * 1.9))); g[x[0] + '_comentario'] = x[0] === 'material' && rnd() < .2 ? 'Faltan kettlebells de peso medio' : ''; });
     G.push(g);
     CFG.ENTRENADORES.forEach(function (e) {
-      var turnoOk = (tu === 'manana' && ['t1', 't2', 't3', 't4'].indexOf(e.id) >= 0) || (tu === 'tarde' && ['t3', 't5', 't6', 't7'].indexOf(e.id) >= 0) || tu === 'ambos';
+      var turnoOk = (tu === 'manana' && ['t1', 't2'].indexOf(e.id) >= 0) || (tu === 'tarde' && ['t3', 't6'].indexOf(e.id) >= 0) || tu === 'ambos';
       var he = rnd() < (turnoOk ? .9 : .35) ? (rnd() < .55 ? 'amenudo' : 'algunavez') : 'nunca';
       var r = { ronda: '2026-12', turno: tu, antiguedad: an, id_entrenador: e.id, entrenador: e.nombre, ha_entrenado: he };
       if (he !== 'nunca') {

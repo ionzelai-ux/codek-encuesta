@@ -119,15 +119,13 @@ var CFG = {
   API: 'https://script.google.com/macros/s/AKfycbxLrYar_Enx5Uk49uXtxi0ok87eFZaNGuMYllbAx0KlFNu8A6kaFJFUAHm1hiJ2r4SxRg/exec',
   TOKEN: 'codek-9fK2mP7qX4',
   RONDA: '2026-12',   // cámbiala cuando repitas la encuesta (p. ej. '2027-03') para comparar
-  // Entrenadores que salen en la encuesta. foto: opcional, p. ej. 'media/entrenadores/jesus.jpg'
+  // Entrenadores que salen en la encuesta (los id son los del CRM).
+  // apodo: sale entre paréntesis, para distinguir a los dos Diego. foto: opcional, p. ej. 'media/entrenadores/jesus.jpg'
   ENTRENADORES: [
-    { id: 't1', nombre: 'Jesús' },
-    { id: 't2', nombre: 'Diego' },
     { id: 't3', nombre: 'Zelai' },
-    { id: 't4', nombre: 'Edu' },
-    { id: 't5', nombre: 'Virginia' },
-    { id: 't6', nombre: 'Alvarez' },
-    { id: 't7', nombre: 'Rubén' }
+    { id: 't1', nombre: 'Jesús' },
+    { id: 't2', nombre: 'Diego', apodo: 'veterano' },   // Diego Llorente
+    { id: 't6', nombre: 'Diego', apodo: 'nuevo' }       // Diego Álvarez
   ]
 };
 /* =================================================== */
@@ -173,6 +171,7 @@ function cargar() {
 }
 function guardar() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+function nom(e) { return e.nombre + (e.apodo ? ' (' + e.apodo + ')' : ''); }
 function ent(id) { return CFG.ENTRENADORES.find(function (e) { return e.id === id; }); }
 function E(id) { return S.ent[id] || (S.ent[id] = { notas: {}, frec: {}, valora: '', mejoraria: '' }); }
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -221,21 +220,21 @@ function render() {
   else if (S.paso === 'perfil') {
     h = '<span class="kicker">Sobre ti</span><h2>Dos datos rápidos</h2><p class="note">Solo para ver si hay diferencias entre turnos. Nada más.</p>' +
       '<div class="q" data-req="turno"><div class="q-t">¿Cuándo sueles entrenar?</div>' + opts('c3', 'turno', [['manana','Mañanas'],['tarde','Tardes'],['ambos','Las dos']], S.turno) + '</div>' +
-      '<div class="q" data-req="antiguedad"><div class="q-t">¿Cuánto tiempo llevas en CODEK?</div>' + opts('c3', 'antiguedad', [['menos6','Menos de 6 meses'],['6a12','De 6 a 12 meses'],['mas12','Más de un año']], S.antiguedad) + '</div>';
+      '<div class="q" data-req="antiguedad"><div class="q-t">¿Cuánto tiempo llevas en CODEK?</div>' + opts('c2', 'antiguedad', [['menos3','Menos de 3 meses'],['3a6','De 3 a 6 meses'],['6a9','De 6 a 9 meses'],['9a12','De 9 a 12 meses']], S.antiguedad) + '</div>';
   }
   else if (S.paso === 'con') {
     h = '<span class="kicker">Entrenadores</span><h2>¿Con quién has entrenado?</h2><p class="note">Marca cuánto has entrenado con cada uno. Solo te preguntaremos por los que conoces.</p>' +
       S.orden.map(function (id) {
         var e = ent(id); if (!e) return '';
-        return '<div class="q" data-req="con.' + id + '"><div class="who">' + avatar(e) + '<span class="name">' + esc(e.nombre) + '</span></div>' +
+        return '<div class="q" data-req="con.' + id + '"><div class="who">' + avatar(e) + '<span class="name">' + esc(nom(e)) + '</span></div>' +
           opts('c3', 'con.' + id, [['amenudo','A menudo'],['algunavez','Alguna vez'],['nunca','Nunca he entrenado']], S.con[id]) + '</div>';
       }).join('');
   }
   else if (S.paso.indexOf('e:') === 0) {
     var id = S.paso.slice(2), e = ent(id), d = E(id);
     var nEnt = lista.filter(function (p) { return p.indexOf('e:') === 0; }), k = nEnt.indexOf(S.paso) + 1;
-    h = '<div class="coach-head">' + avatar(e, true) + '<div><span class="kicker">Entrenador ' + k + ' de ' + nEnt.length + '</span><h2>' + esc(e.nombre) + '</h2></div></div>' +
-      '<p class="note">' + esc(e.nombre) + ' no sabrá quién ha respondido. Piensa en sus clases de los últimos meses.</p>' +
+    h = '<div class="coach-head">' + avatar(e, true) + '<div><span class="kicker">Entrenador ' + k + ' de ' + nEnt.length + '</span><h2>' + esc(nom(e)) + '</h2></div></div>' +
+      '<p class="note">' + esc(nom(e)) + ' no sabrá quién ha respondido. Piensa en sus clases de los últimos meses.</p>' +
       '<div class="block"><h3>Del 1 al 5</h3><p class="hint">1 = muy mejorable · 5 = excelente. Lo que no sepas, déjalo en blanco.</p>' +
       NOTAS.map(function (n) { return '<div class="q"><div class="q-t">' + n[1] + '</div>' + opts('c5', 'n.' + id + '.' + n[0], C5, d.notas[n[0]]) + '</div>'; }).join('') + '</div>' +
       '<div class="block"><h3>¿Con qué frecuencia…?</h3>' +
@@ -354,7 +353,7 @@ function payload() {
     turno: S.turno, antiguedad: S.antiguedad, nps: S.nps, cambiaria: S.cambiaria, general: general,
     entrenadores: CFG.ENTRENADORES.map(function (e) {
       var fr = S.con[e.id] || '', d = S.ent[e.id] || { notas: {}, frec: {} }, nunca = fr === 'nunca';
-      return { id: e.id, nombre: e.nombre, frecuencia: fr, notas: nunca ? {} : d.notas, frec: nunca ? {} : d.frec,
+      return { id: e.id, nombre: nom(e), frecuencia: fr, notas: nunca ? {} : d.notas, frec: nunca ? {} : d.frec,
                valora: nunca ? '' : d.valora || '', mejoraria: nunca ? '' : d.mejoraria || '' };
     })
   };
