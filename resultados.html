@@ -353,6 +353,7 @@ function pintarGym(G) {
     if (!cs.length) return;
     h += '<article class="card"><div class="comments" style="grid-template-columns:1fr;margin-top:0">' + lista(g[1], G, g[0] + '_comentario') + '</div></article>';
   });
+  h += '<article class="card"><div class="comments" style="grid-template-columns:1fr;margin-top:0">' + lista('Otros comentarios sobre el gimnasio', G, 'gimnasio_comentario') + '</div></article>';
   h += '<article class="card"><div class="comments" style="grid-template-columns:1fr;margin-top:0">' + lista('Si pudieran cambiar una cosa de CODEK', G, 'cambiaria') + '</div></article></div>';
   return h;
 }

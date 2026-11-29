@@ -278,7 +278,8 @@ function render() {
           opts('c5', 'g.' + g[0], C5, d.nota) +
           (abierto ? '<textarea data-txt="g.' + g[0] + '" maxlength="2000" placeholder="¿Qué mejorarías?">' + esc(d.comentario) + '</textarea>'
                    : '<button type="button" class="more" data-open="' + g[0] + '">+ Añadir comentario</button>') + '</div>';
-      }).join('');
+      }).join('') +
+      '<div class="q open"><div class="q-t">¿Algo más que quieras comentar sobre el gimnasio?</div><textarea data-txt="gymextra" maxlength="2000" placeholder="Opcional">' + esc(S.gymextra || '') + '</textarea></div>';
   }
   else if (S.paso === 'cierre') {
     var n11 = []; for (var x = 0; x <= 10; x++) n11.push([x, String(x)]);
@@ -386,6 +387,7 @@ document.addEventListener('input', function (ev) {
   else if (p[0] === 'c') E(p[1]).com[p[2]] = v;
   else if (p[0] === 'g') (S.general[p[1]] || (S.general[p[1]] = {})).comentario = v;
   else if (t === 'cambiaria') S.cambiaria = v;
+  else if (t === 'gymextra') S.gymextra = v;
   guardar();
 });
 
@@ -395,7 +397,7 @@ function payload() {
   GENERAL.forEach(function (g) { var d = S.general[g[0]] || {}; general[g[0]] = { nota: d.nota || '', comentario: d.comentario || '' }; });
   return {
     action: 'encuesta', token: CFG.TOKEN, ronda: CFG.RONDA, id: S.id,
-    turno: S.turno, antiguedad: S.antiguedad, nps: S.nps, cambiaria: S.cambiaria, general: general,
+    turno: S.turno, antiguedad: S.antiguedad, nps: S.nps, cambiaria: S.cambiaria, gimnasio_comentario: S.gymextra || '', general: general,
     entrenadores: CFG.ENTRENADORES.map(function (e) {
       var fr = S.con[e.id] || '', d = S.ent[e.id] || { notas: {}, frec: {} }, nunca = fr === 'nunca';
       return { id: e.id, nombre: nom(e), frecuencia: fr, notas: nunca ? {} : d.notas, frec: nunca ? {} : d.frec,
