@@ -187,7 +187,7 @@ function guardar() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 function nom(e) { return e.nombre + (e.apodo ? ' (' + e.apodo + ')' : ''); }
 function ent(id) { return CFG.ENTRENADORES.find(function (e) { return e.id === id; }); }
-function E(id) { var d = S.ent[id] || (S.ent[id] = { notas: {}, frec: {}, valora: '', mejoraria: '' }); if (!d.mas) d.mas = []; return d; }
+function E(id) { var d = S.ent[id] || (S.ent[id] = { notas: {}, frec: {}, valora: '', mejoraria: '' }); if (!d.mas) d.mas = []; if (!d.com) d.com = {}; if (!d.comAbierto) d.comAbierto = {}; if (d.adicional == null) d.adicional = ''; return d; }
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function ini(n) { return n.normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase(); }
 function avatar(e, big) { return '<span class="av' + (big ? ' big' : '') + '">' + ini(e.nombre) + (e.foto ? '<img src="' + esc(e.foto) + '" alt="" onerror="this.remove()">' : '') + '</span>'; }
@@ -250,7 +250,12 @@ function render() {
     h = '<div class="coach-head">' + avatar(e, true) + '<div><span class="kicker">Entrenador ' + k + ' de ' + nEnt.length + '</span><h2>' + esc(nom(e)) + '</h2></div></div>' +
       '<p class="note">' + esc(nom(e)) + ' no sabrá quién ha respondido. Piensa en sus clases de los últimos meses.</p>' +
       '<div class="block"><h3>Del 1 al 5</h3><p class="hint">1 = muy mejorable · 5 = excelente. Lo que no sepas, déjalo en blanco.</p>' +
-      NOTAS.map(function (n) { return '<div class="q"><div class="q-t">' + n[1] + '</div>' + opts('c5', 'n.' + id + '.' + n[0], C5, d.notas[n[0]]) + '</div>'; }).join('') + '</div>' +
+      NOTAS.map(function (n) {
+        var abierto = d.comAbierto[n[0]] || d.com[n[0]];
+        return '<div class="q"><div class="q-t">' + n[1] + '</div>' + opts('c5', 'n.' + id + '.' + n[0], C5, d.notas[n[0]]) +
+          (abierto ? '<textarea data-txt="c.' + id + '.' + n[0] + '" maxlength="2000" placeholder="Tu comentario (opcional)">' + esc(d.com[n[0]]) + '</textarea>'
+                   : '<button type="button" class="more" data-ncom="' + id + '.' + n[0] + '">+ Añadir comentario</button>') + '</div>';
+      }).join('') + '</div>' +
       '<div class="block"><h3>Durante la clase…</h3>' +
       FREC.map(function (f) { return '<div class="q"><div class="q-t">' + f[1] + '</div>' + opts('c2', 'f.' + id + '.' + f[0], FREC_OPS, d.frec[f[0]]) + '</div>'; }).join('') + '</div>' +
       '<div class="block"><h3>Exigencia</h3>' +
@@ -262,6 +267,7 @@ function render() {
       '<div class="block"><h3>Con tus palabras</h3>' +
       '<div class="q open"><div class="q-t">¿Qué es lo que más valoras de sus clases?</div><textarea data-txt="v.' + id + '" maxlength="2000" placeholder="Opcional">' + esc(d.valora) + '</textarea></div>' +
       '<div class="q open"><div class="q-t">¿Qué haría que sus clases fueran mejores?</div><div class="q-s">Cuéntanos con tus palabras qué echas en falta.</div><textarea data-txt="m.' + id + '" maxlength="2000" placeholder="Opcional">' + esc(d.mejoraria) + '</textarea></div>' +
+      '<div class="q open"><div class="q-t">¿Algo más que quieras compartir sobre ' + esc(e.nombre.split(' ')[0]) + '?</div><div class="q-s">Cualquier comentario adicional sobre sus clases.</div><textarea data-txt="a.' + id + '" maxlength="2000" placeholder="Opcional">' + esc(d.adicional) + '</textarea></div>' +
       '</div>';
   }
   else if (S.paso === 'gym') {
@@ -354,6 +360,13 @@ document.addEventListener('click', function (ev) {
     ch.parentNode.querySelectorAll('.chip').forEach(function (c) { var on = lst.indexOf(c.getAttribute('data-mas').split('.')[1]) >= 0; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     return;
   }
+  var nc = ev.target.closest('[data-ncom]');
+  if (nc) {
+    var pc = nc.getAttribute('data-ncom').split('.'); E(pc[0]).comAbierto[pc[1]] = true; guardar();
+    nc.outerHTML = '<textarea data-txt="c.' + pc[0] + '.' + pc[1] + '" maxlength="2000" placeholder="Tu comentario (opcional)"></textarea>';
+    document.querySelector('[data-txt="c.' + pc[0] + '.' + pc[1] + '"]').focus();
+    return;
+  }
   var o = ev.target.closest('[data-open]');
   if (o) {
     var g = o.getAttribute('data-open'); (S.general[g] || (S.general[g] = {})).abierto = true; guardar();
@@ -369,6 +382,8 @@ document.addEventListener('input', function (ev) {
   var v = ev.target.value, p = t.split('.');
   if (p[0] === 'v') E(p[1]).valora = v;
   else if (p[0] === 'm') E(p[1]).mejoraria = v;
+  else if (p[0] === 'a') E(p[1]).adicional = v;
+  else if (p[0] === 'c') E(p[1]).com[p[2]] = v;
   else if (p[0] === 'g') (S.general[p[1]] || (S.general[p[1]] = {})).comentario = v;
   else if (t === 'cambiaria') S.cambiaria = v;
   guardar();
@@ -384,7 +399,8 @@ function payload() {
     entrenadores: CFG.ENTRENADORES.map(function (e) {
       var fr = S.con[e.id] || '', d = S.ent[e.id] || { notas: {}, frec: {} }, nunca = fr === 'nunca';
       return { id: e.id, nombre: nom(e), frecuencia: fr, notas: nunca ? {} : d.notas, frec: nunca ? {} : d.frec,
-               mas: nunca ? [] : d.mas || [], valora: nunca ? '' : d.valora || '', mejoraria: nunca ? '' : d.mejoraria || '' };
+               mas: nunca ? [] : d.mas || [], valora: nunca ? '' : d.valora || '', mejoraria: nunca ? '' : d.mejoraria || '',
+               comentarios: nunca ? {} : d.com || {}, adicional: nunca ? '' : d.adicional || '' };
     })
   };
 }

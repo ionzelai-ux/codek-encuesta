@@ -316,7 +316,20 @@ function ficha(s, equipo) {
         '<span class="track"><i style="width:' + (p * 100) + '%"></i></span><span class="num">' + pct(p) + '</span><span></span></div>';
     }).join('') + '</div>';
 
+  // Comentarios que dejaron junto a cada nota del 1 al 5
+  var conCom = NOTAS.map(function (nt) {
+    return [nt, s.op.filter(function (r) { return String(r[nt[0] + '_comentario'] || '').trim(); })];
+  }).filter(function (x) { return x[1].length; });
+  h += '<div style="margin-top:20px"><h4>Comentarios sobre las notas del 1 al 5</h4>' +
+    (conCom.length ? '<div class="comments" style="margin-top:0">' + conCom.map(function (x) {
+      return '<div><h4 style="margin:0 0 8px;font-size:12px;letter-spacing:.04em;color:var(--text)">' + x[0][1] + ' (' + x[1].length + ')</h4><ul>' + x[1].map(function (r) {
+        var nota = num(r[x[0][0]]);
+        return '<li>' + esc(String(r[x[0][0] + '_comentario']).replace(/^'/, '')) + '<small>' + [nota === null ? 'sin nota' : 'Nota ' + nota, TURNO[r.turno], ANTIG[r.antiguedad]].filter(Boolean).join(' · ') + '</small></li>';
+      }).join('') + '</ul></div>';
+    }).join('') + '</div>' : '<div class="empty muted" style="font-size:14px">Nadie ha comentado las notas.</div>') + '</div>';
+
   h += '<div class="comments">' + lista('Lo que más valoran', s.op, 'valora') + lista('Qué haría sus clases mejores', s.op, 'mejoraria') + '</div>' +
+    '<div class="comments" style="grid-template-columns:1fr">' + lista('Comentarios adicionales', s.op, 'adicional') + '</div>' +
     '<div class="c-foot"><button class="btn ghost" data-print="' + s.id + '">Imprimir ficha de ' + esc(s.nombre) + '</button></div></article>';
   return h;
 }
@@ -392,6 +405,9 @@ function demo() {
         r.exigir = rnd() < .15 ? 'menos' : rnd() < .4 + p[1] ? 'mas' : 'igual';
         r.quiere_mas = ['corregir', 'energia', 'explicar', 'pendiente', 'adaptar', 'variedad'].filter(function (k) { return rnd() < (k === 'pendiente' ? p[1] * .8 : .18); }).join(',') || (rnd() < .5 ? 'nada' : '');
         r.valora = rnd() < .3 ? val[Math.floor(rnd() * val.length)] : '';
+        if (rnd() < .12) r.enfoque_comentario = 'A veces se queda hablando con alguien y pierde el hilo de la clase';
+        if (rnd() < .1) r.corrige_comentario = 'Me gustaría que se fijara más en la postura';
+        r.adicional = rnd() < .15 ? 'Se nota que le gusta lo que hace' : '';
         r.mejoraria = rnd() < .25 + p[1] * .5 ? mej[Math.floor(rnd() * mej.length)] : '';
       }
       EN.push(r);
