@@ -217,7 +217,9 @@ function pintar() {
     '<span class="sp"></span><button class="btn ghost" id="recargar">Actualizar</button></div>';
 
   h += '<div class="tiles">' +
-    tile('Respuestas', G.length, F.turno ? 'solo ' + TURNO[F.turno].toLowerCase() : (F.ronda ? 'ronda ' + F.ronda : '')) +
+    tile('Respuestas', G.length, F.turno ? 'solo ' + TURNO[F.turno].toLowerCase()
+      : D.envios && D.envios.enviados ? D.envios.contestados + ' de ' + D.envios.enviados + ' enlaces del correo usados'
+      : (F.ronda ? 'ronda ' + F.ronda : '')) +
     tile('Recomendación (NPS)', npsV === null ? '–' : (npsV > 0 ? '+' : '') + npsV, nps.length ? pct(prom / nps.length) + ' darían 9–10 · ' + pct(det / nps.length) + ' 0–6' : '') +
     tile('Media entrenadores', f1(mediaEnt.m), 'sobre 5 · ' + mediaEnt.n + ' notas') +
     tile('Media gimnasio', f1(mediaGym.m), 'sobre 5 · ' + mediaGym.n + ' notas') + '</div>';

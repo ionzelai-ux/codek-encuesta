@@ -173,6 +173,19 @@ var KEY = 'codek-encuesta-' + CFG.RONDA + (DEMO ? '-demo' : '');
 var KEY_DONE = KEY + '-enviada';
 if (qs.has('reset')) { localStorage.removeItem(KEY); localStorage.removeItem(KEY_DONE); }
 
+/* Enlace personal (?c=CODIGO): se recuerda en el móvil por si luego abren la web sin él.
+   Se quita de la barra de direcciones para que no se comparta sin querer. */
+var KEY_COD = 'codek-encuesta-codigo';
+function limpiaCod(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20); }
+var CODIGO = limpiaCod(qs.get('c'));
+try {
+  if (CODIGO) localStorage.setItem(KEY_COD, CODIGO); else CODIGO = limpiaCod(localStorage.getItem(KEY_COD));
+} catch (e) {}
+if (qs.has('c') && history.replaceState) {
+  qs.delete('c');
+  history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs.toString() : '') + location.hash);
+}
+
 var S = cargar();
 function nuevo() {
   var orden = CFG.ENTRENADORES.map(function (e) { return e.id; });
@@ -226,7 +239,7 @@ function render() {
       '<h1>Tu opinión nos hace mejores</h1>' +
       '<p class="lead">Queremos saber qué funciona y qué no en CODEK y, sobre todo, cómo son las clases con cada entrenador. Cuanto más sincera sea tu respuesta, más nos ayuda.</p>' +
       '<ul class="points">' +
-      '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><div><b>Es anónima</b><span>No te pedimos nombre, teléfono ni email. Nadie sabrá qué has contestado tú.</span></div></li>' +
+      '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><div><b>Es anónima</b><span>No te pedimos nombre, teléfono ni email. Nadie sabrá qué has contestado tú.' + (CODIGO ? ' Tu enlace solo sirve para que no se conteste dos veces: no se guarda con tus respuestas.' : '') + '</span></div></li>' +
       '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>6–8 minutos</b><span>Se guarda sola: si la cierras, sigues donde lo dejaste.</span></div></li>' +
       '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><div><b>Escribe lo que quieras</b><span>Los huecos para escribir son opcionales, pero es lo que más nos ayuda a mejorar.</span></div></li>' +
       '</ul>';
@@ -396,7 +409,7 @@ function payload() {
   var general = {};
   GENERAL.forEach(function (g) { var d = S.general[g[0]] || {}; general[g[0]] = { nota: d.nota || '', comentario: d.comentario || '' }; });
   return {
-    action: 'encuesta', token: CFG.TOKEN, ronda: CFG.RONDA, id: S.id,
+    action: 'encuesta', token: CFG.TOKEN, ronda: CFG.RONDA, id: S.id, codigo: CODIGO,
     turno: S.turno, antiguedad: S.antiguedad, nps: S.nps, cambiaria: S.cambiaria, gimnasio_comentario: S.gymextra || '', general: general,
     entrenadores: CFG.ENTRENADORES.map(function (e) {
       var fr = S.con[e.id] || '', d = S.ent[e.id] || { notas: {}, frec: {} }, nunca = fr === 'nunca';
@@ -413,6 +426,7 @@ function enviar() {
   var p = DEMO ? new Promise(function (r) { console.log('DEMO payload', JSON.parse(body)); setTimeout(function () { r({ ok: true }); }, 700); })
     : fetch(CFG.API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body }).then(function (r) { return r.json(); });
   p.then(function (r) {
+    if (r && AVISOS[r.error]) return renderAviso(r.error);
     if (!r || !r.ok) throw new Error((r && r.error) || 'error');
     localStorage.setItem(KEY_DONE, '1'); localStorage.removeItem(KEY);
     renderGracias(false);
@@ -434,7 +448,40 @@ function renderGracias(yaEstaba) {
   window.scrollTo(0, 0);
 }
 
+/* Avisos del enlace personal (las respuestas que lleve hechas siguen guardadas en el móvil). */
+var AVISOS = {
+  sin_codigo: ['Abre la encuesta desde tu enlace', 'Cada cliente tiene su propio enlace para contestar. Te lo hemos mandado por correo: ábrela desde ahí. Si no lo encuentras, escríbenos y te lo reenviamos.'],
+  codigo_usado: ['Este enlace ya se ha usado', 'Cada enlace sirve para una sola respuesta y con este ya se contestó. Si crees que es un error, escríbenos.'],
+  codigo_no_existe: ['Este enlace no funciona', 'Puede que no se haya copiado entero. Vuelve a abrirlo desde el correo que te mandamos y, si sigue sin ir, escríbenos.']
+};
+function renderAviso(k) {
+  var a = AVISOS[k];
+  document.getElementById('top').hidden = true;
+  footIn.innerHTML = '';
+  app.innerHTML = '<section class="screen done">' +
+    '<img src="media/logo.png" alt="CODEK Training" style="margin:10px auto 34px">' +
+    '<h1>' + a[0] + '</h1><p class="lead">' + a[1] + '</p></section>';
+  window.scrollTo(0, 0);
+}
+
+/* Al abrir, se comprueba el enlace (si falla la conexión, se deja seguir: el envío lo vuelve a mirar). */
+function comprobarCodigo() {
+  if (DEMO || localStorage.getItem(KEY_DONE)) return;
+  var cb = 'codekCod' + Date.now(), sc = document.createElement('script');
+  window[cb] = function (r) {
+    delete window[cb]; sc.remove();
+    if (!r || !r.ok || localStorage.getItem(KEY_DONE)) return;
+    if (r.estado === 'usado') renderAviso('codigo_usado');
+    else if (r.estado === 'no_existe') renderAviso('codigo_no_existe');
+    else if (r.estado === 'sin_codigo' && r.requerido) renderAviso('sin_codigo');
+  };
+  sc.onerror = function () { delete window[cb]; sc.remove(); };
+  sc.src = CFG.API + '?action=encuesta_codigo&token=' + encodeURIComponent(CFG.TOKEN) + '&codigo=' + encodeURIComponent(CODIGO) + '&callback=' + cb;
+  document.head.appendChild(sc);
+}
+
 render();
+comprobarCodigo();
 </script>
 </body>
 </html>
